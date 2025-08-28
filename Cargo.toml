@@ -7,3 +7,4 @@ edition = "2024"
 sqlx = { version = "0.8.6", features = ["runtime-tokio", "sqlite", "chrono", "uuid"] }
 tokio = { version = "1.47.1", features = ["full"] }
 axum = "0.8.4"
+reqwest = "0.12.23"

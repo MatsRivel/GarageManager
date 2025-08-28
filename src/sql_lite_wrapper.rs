@@ -25,7 +25,36 @@ const FIND_ITEM_BOXES: &'static str = "SELECT box_id FROM items WHERE name = ?";
 
 const FIND_BOX_LOCATION: &'static str = "SELECT location_id FROM boxes WHERE number = ?";
 
+const GET_LOCATION_ROW: &'static str = "SELECT * FROM locations WHERE id = ?";
+const GET_BOX_ROW: &'static str = "SELECT * FROM boxes WHERE id = ?";
+const GET_ITEM_ROW: &'static str = "SELECT * FROM items WHERE id = ?";
+
+#[derive(sqlx::FromRow, Debug)]
+pub struct LocationRow{
+    id: i32,
+    name: String
+}
+
+#[derive(sqlx::FromRow, Debug)]
+pub struct BoxRow{
+    id: i32,
+    location_id: i32,
+    number: i32,
+    name: Option<String>
+}
+
+#[derive(sqlx::FromRow, Debug)]
+pub struct ItemRow{
+    id: i32,
+    box_id: i32,
+    name: String,
+    categories: String
+
+}
 pub trait SqlLiteWrapper<'a>{
+    async fn get_location_row(&self, location_id: i32)->Option<LocationRow>;
+    async fn get_box_row(&self, box_id: i32)->Option<BoxRow>;
+    async fn get_item_row(&self, item_id: i32)->Option<ItemRow>;
     async fn add_location(&self, location_name: LocationName<'a>) -> Result<(),sqlx::Error>;
     
     async fn get_item_id(&self, box_number: BoxNumber, item_name: ItemName<'a>)-> Result<i32, sqlx::Error>;
@@ -172,10 +201,11 @@ impl<'a> SqlLiteWrapper<'a> for Pool<Sqlite>{
         Ok(item_id)
     }
     async fn get_box_number(&self, box_id: i32)-> Result<BoxNumber, sqlx::Error> {
-        let (box_number,): (i32,) = sqlx::query_as::<_, (i32,)>(GET_BOX_NUMBER)
-            .bind(box_id)
-            .fetch_one(self).await?;
-        Ok(box_number)
+        // let (box_number,): (i32,) = sqlx::query_as::<_, (i32,)>(GET_BOX_NUMBER)
+        //     .bind(box_id)
+        //     .fetch_one(self).await?;
+        let container = self.get_box_row(box_id).await.ok_or(sqlx::Error::RowNotFound)?;
+        Ok(container.number)
     }
     
     async fn list_boxes_in_location(&self, location_name: LocationName<'a>)-> Result<Vec<BoxNumber>, sqlx::Error> {
@@ -258,6 +288,33 @@ impl<'a> SqlLiteWrapper<'a> for Pool<Sqlite>{
             .await?;
 
         Ok(name)
+    }
+    
+    async fn get_location_row(&self, location_id: i32)->Option<LocationRow> {
+        let location = sqlx::query_as::<_, LocationRow>(GET_LOCATION_ROW)
+            .bind(location_id)
+            .fetch_one(self)
+            .await.ok();
+
+        location
+    }
+    
+    async fn get_box_row(&self, box_id: i32)->Option<BoxRow> {
+        let box_row = sqlx::query_as::<_, BoxRow>(GET_BOX_ROW)
+            .bind(box_id)
+            .fetch_one(self)
+            .await.ok();
+
+        box_row
+    }
+    
+    async fn get_item_row(&self, item_id: i32)->Option<ItemRow> {
+        let item_row = sqlx::query_as::<_, ItemRow>(GET_ITEM_ROW)
+            .bind(item_id)
+            .fetch_one(self)
+            .await.ok();
+
+        item_row
     }
     
 }
